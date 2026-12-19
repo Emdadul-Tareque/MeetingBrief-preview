@@ -8,7 +8,7 @@ const sectionTypes = new Map([
   ["Action items", "actions"], ["করণীয়", "actions"],
   ["Transcript", "transcript"], ["ট্রান্সক্রিপ্ট", "transcript"],
 ]);
-const sectionOrder = ["summary", "decisions", "actions", "transcript"];
+const sectionOrder = ["actions", "decisions", "summary", "transcript"];
 const stateLabels = new Set(["Open", "In progress", "Completed", "বাকি", "চলছে", "সম্পন্ন"]);
 function displayViewerDate(date, language, time = false) {
   const formatter = new Intl.DateTimeFormat(language, { day: "2-digit", month: "short", year: "numeric" });
