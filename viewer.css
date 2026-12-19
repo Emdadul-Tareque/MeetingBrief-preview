@@ -80,3 +80,19 @@ main { padding-block: clamp(20px,4vw,36px); }
 @media (max-width: 640px) {
   .viewer-context time { margin-inline-start: 0; }
 }
+
+#viewer-loading {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  min-block-size: min(48vh, 360px); color: var(--muted);
+  animation: reveal-loading 0s 160ms both;
+}
+.viewer-spinner {
+  flex: none; width: 20px; height: 20px; box-sizing: border-box;
+  border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%;
+  animation: spin-loading 800ms linear infinite;
+}
+@keyframes reveal-loading { from { visibility: hidden; } to { visibility: visible; } }
+@keyframes spin-loading { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  .viewer-spinner { animation: none; }
+}

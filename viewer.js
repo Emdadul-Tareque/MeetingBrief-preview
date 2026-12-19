@@ -146,13 +146,14 @@ function renderNotes(content, meetingTitle) {
 
 
 async function fetchShare() {
+  const signal = AbortSignal.timeout(15000);
   const fragment = location.hash.slice(1);
   let { project, key, id } = Object.fromEntries(new URLSearchParams(fragment));
   if (/^[A-Za-z0-9_-]{22}$/.test(fragment)) {
     const bytes = atob(fragment.replaceAll("-", "+").replaceAll("_", "/") + "==");
     id = Array.from(bytes, (character) => character.charCodeAt(0).toString(16).padStart(2, "0"))
       .join("").replace(/^(........)(....)(....)(....)(............)$/, "$1-$2-$3-$4-$5");
-    const config = await fetch("viewer-config.json", { cache: "no-store" });
+    const config = await fetch("viewer-config.json", { cache: "no-store", signal });
     if (!config.ok) throw new Error();
     ({ project, key } = await config.json());
   }
@@ -161,7 +162,7 @@ async function fetchShare() {
       !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id ?? "")) throw new Error();
   const response = await fetch(project + "/rest/v1/rpc/mb_read_share", {
     method: "POST", credentials: "omit", referrerPolicy: "no-referrer",
-    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000),
+    cache: "no-store", redirect: "error", signal,
     headers: { apikey: key, "Content-Type": "application/json" }, body: JSON.stringify({ p_id: id }),
   });
   if (!response.ok) throw new Error();
@@ -172,7 +173,19 @@ async function fetchShare() {
 try {
   const embedded = document.getElementById("shared-snapshot");
   const share = embedded ? JSON.parse(embedded.value) : await fetchShare();
-  if (!share) throw new Error();
+  if (!share) {
+    status.textContent = "This link is unavailable. It may have expired or been revoked.";
+  } else {
+    showShare(share);
+  }
+} catch {
+  status.textContent = "Could not load the shared notes. Check the link or refresh to try again.";
+} finally {
+  document.getElementById("viewer-loading").hidden = true;
+  document.getElementById("viewer-heading").hidden = false;
+}
+
+function showShare(share) {
   title.textContent = share.title;
   document.title = share.title + " · MeetingBrief";
   const expires = document.getElementById("expires");
@@ -195,6 +208,4 @@ try {
       }
     });
   }
-} catch {
-  status.textContent = status.dataset.error || "This link is unavailable. It may have expired or been revoked.";
 }

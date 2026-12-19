@@ -13,7 +13,7 @@
 <body>
   <header class="masthead"><div class="shell"><strong><img src="logo.png" width="28" height="28" alt="">MeetingBrief</strong></div></header>
   <main class="shell">
-    <div class="title-row">
+    <div class="title-row" id="viewer-heading" hidden>
       <h1 id="title" dir="auto">Shared meeting notes</h1>
       <button id="copy-notes" class="copy-notes" type="button" title="Copy notes" aria-label="Copy notes" hidden><span aria-hidden="true"></span></button>
     </div>
@@ -21,7 +21,12 @@
       <div id="note-meta" class="note-meta" dir="auto" hidden></div>
       <time id="expires" hidden></time>
     </div>
-    <p id="status" role="status">Opening notes…</p>
+    <div id="viewer-loading" role="status">
+      <span class="viewer-spinner" aria-hidden="true"></span>
+      <span>Opening meeting notes…</span>
+    </div>
+    <p id="status" role="status"></p>
+    <noscript><p>Enable JavaScript to open these shared notes.</p></noscript>
     <p id="copy-status" role="status"></p>
     <article id="notes" dir="auto" hidden></article>
   </main>
