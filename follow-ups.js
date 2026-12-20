@@ -50,7 +50,7 @@ export function calendarDraft(item) {
   return "https://calendar.google.com/calendar/render?" + options;
 }
 
-export function followUpControls(item, translate = (text) => text) {
+export function followUpControls(item, translate = (text) => text, addTask) {
   const box = document.createElement("div");
   box.className = "follow-up-controls";
   const tag = document.createElement("span");
@@ -75,7 +75,7 @@ export function followUpControls(item, translate = (text) => text) {
   const copy = document.createElement("button");
   copy.type = "button";
   copy.className = "button ghost small follow-up-link";
-  copy.textContent = translate("Copy for Google Tasks");
+  copy.textContent = translate("Copy task");
   const feedback = document.createElement("small");
   feedback.setAttribute("role", "status");
   copy.addEventListener("click", async () => {
@@ -86,8 +86,28 @@ export function followUpControls(item, translate = (text) => text) {
       feedback.textContent = translate("Clipboard unavailable. Select and copy the task text.");
     }
   });
-  box.append(copy);
-  link("Open Google Tasks", "https://tasks.google.com/");
+  if (addTask) {
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "follow-up-link";
+    add.textContent = translate("Add to Google Tasks");
+    add.addEventListener("click", async () => {
+      add.disabled = true;
+      feedback.textContent = translate("Adding to Google Tasks…");
+      try {
+        await addTask(item);
+        feedback.textContent = translate("Added to Google Tasks.");
+        add.hidden = true;
+      } catch (error) {
+        feedback.textContent = translate(error.message);
+        add.disabled = false;
+      }
+    });
+    box.append(add, copy);
+  } else {
+    box.append(copy);
+    link("Open Google Tasks", "https://tasks.google.com/");
+  }
   box.append(feedback);
   return box;
 }

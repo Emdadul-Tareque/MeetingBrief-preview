@@ -23,6 +23,7 @@ LATIN = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
 VIEWER = (HERE / "share-viewer.html").read_text(encoding="utf-8")
 ASSETS = {
     "/viewer.css": ("text/css; charset=utf-8", (HERE / "viewer.css").read_bytes()),
+    "/google-tasks.js": ("application/javascript", (HERE / "google-tasks.js").read_bytes()),
     "/follow-ups.js": ("application/javascript", (HERE / "follow-ups.js").read_bytes()),
     "/viewer.js": ("application/javascript", (HERE / "viewer.js").read_bytes()),
     "/logo.png": ("image/png", (HERE / "logo.png").read_bytes()),
@@ -168,6 +169,9 @@ def page(share, canonical):
         f'<meta property="{name}" content="{html.escape(value, quote=True)}">'
         for name, value in tags.items()
     ) + '\n<meta name="twitter:card" content="summary_large_image">'
+    client_id = os.environ.get("GOOGLE_TASKS_CLIENT_ID", "")
+    if re.fullmatch(r"[\w-]+\.apps\.googleusercontent\.com", client_id, flags=re.ASCII):
+        metadata += f'\n<meta name="google-tasks-client-id" content="{client_id}">'
     snapshot = html.escape(json.dumps(share, ensure_ascii=False), quote=False)
     return (VIEWER.replace('href="logo.png"', 'href="/logo.png"')
             .replace('src="logo.png"', 'src="/logo.png"')
@@ -192,7 +196,7 @@ def application(environ, start_response):
     method = environ.get("REQUEST_METHOD", "GET")
     headers = [("Cache-Control", "no-store"), ("X-Robots-Tag", "noindex, nofollow"),
                ("Referrer-Policy", "no-referrer"), ("X-Content-Type-Options", "nosniff"),
-               ("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'")]
+               ("Content-Security-Policy", "default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self'; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://tasks.googleapis.com; frame-ancestors 'none'; base-uri 'none'")]
 
     def respond(status, content, mime="text/plain; charset=utf-8", extra_headers=()):
         start_response(status, headers + [("Access-Control-Allow-Origin", "*")] + [("Content-Type", mime), ("Content-Length", str(len(content)))] + list(extra_headers))

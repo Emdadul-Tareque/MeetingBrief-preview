@@ -1,3 +1,4 @@
+import { addSharedGoogleTask, configureGoogleTasks, googleTasksEnabled } from "./google-tasks.js";
 import { classifyFollowUp, followUpControls } from "./follow-ups.js";
 const title = document.getElementById("title");
 const notes = document.getElementById("notes");
@@ -47,6 +48,13 @@ function actionDetails(text) {
 const bnFollowUp = {
   "Task": "করণীয়", "Calendar event": "ক্যালেন্ডার ইভেন্ট", "Add to Google Calendar": "Google Calendar-এ যোগ করুন",
   "Join meeting": "মিটিংয়ে যোগ দিন", "Copy for Google Tasks": "Google Tasks-এর জন্য কপি করুন", "Open Google Tasks": "Google Tasks খুলুন",
+  "Add to Google Tasks": "Google Tasks-এ যোগ করুন", "Copy task": "করণীয় কপি করুন",
+  "Added to Google Tasks.": "Google Tasks-এ যোগ হয়েছে।", "Adding to Google Tasks…": "Google Tasks-এ যোগ হচ্ছে…",
+  "Google Tasks permission was not granted.": "Google Tasks-এর অনুমতি দেওয়া হয়নি।",
+  "Google sign-in is loading. Try again in a moment.": "Google সাইন-ইন লোড হচ্ছে। একটু পর আবার চেষ্টা করুন।",
+  "Google sign-in was closed or blocked. Open this page in Chrome or Safari and try again.": "Google সাইন-ইন বন্ধ হয়েছে। Chrome বা Safari-তে লিংক খুলে আবার চেষ্টা করুন।",
+  "Google Tasks could not confirm the save.": "Google Tasks সেভ নিশ্চিত করতে পারেনি।",
+  "Finish the other Google Tasks request first.": "আগের Google Tasks অনুরোধটি আগে শেষ করুন।",
   "Deadline": "সময়সীমা", "Task copied. Paste it in Google Tasks.": "করণীয় কপি হয়েছে। Google Tasks-এ পেস্ট করুন।",
   "Clipboard unavailable. Select and copy the task text.": "ক্লিপবোর্ড পাওয়া যায়নি। করণীয়টি সিলেক্ট করে কপি করুন।",
 };
@@ -78,7 +86,7 @@ function renderActions(entries, heading, labels) {
         cell.append(label);
       }
       cell.append(value);
-      if (index === 0) cell.append(followUpControls(classifyFollowUp(value, entry[2]), followUpLabels(heading === "করণীয়")));
+      if (index === 0) cell.append(followUpControls(classifyFollowUp(value, entry[2]), followUpLabels(heading === "করণীয়"), googleTasksEnabled() ? addSharedGoogleTask : undefined));
     }
   }
   return table;
@@ -167,7 +175,9 @@ async function fetchShare() {
       .join("").replace(/^(........)(....)(....)(....)(............)$/, "$1-$2-$3-$4-$5");
     const config = await fetch("viewer-config.json", { cache: "no-store", signal });
     if (!config.ok) throw new Error();
-    ({ project, key } = await config.json());
+    const settings = await config.json();
+    ({ project, key } = settings);
+    configureGoogleTasks(settings.googleTasksClientId);
   }
   if (!/^https:\/\/[a-z\d-]+\.supabase\.co$/.test(project ?? "") ||
       !/^(sb_publishable_[\w-]+|eyJ[\w-]+\.[\w-]+\.[\w-]+)$/.test(key ?? "") ||
@@ -184,6 +194,7 @@ async function fetchShare() {
 
 try {
   const embedded = document.getElementById("shared-snapshot");
+  if (embedded) configureGoogleTasks(document.querySelector('meta[name="google-tasks-client-id"]')?.content);
   const share = embedded ? JSON.parse(embedded.value) : await fetchShare();
   if (!share) {
     status.textContent = "This link is unavailable. It may have expired or been revoked.";
