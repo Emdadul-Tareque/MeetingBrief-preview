@@ -1,0 +1,116 @@
+:root {
+  color-scheme: dark;
+  /* Match the extension's Azure dark surface and border tokens. */
+  --azure: 255;
+  --canvas: oklch(16% .024 var(--azure));
+  --surface: oklch(22% .035 var(--azure));
+  --surface-raised: oklch(26% .042 var(--azure));
+  --text: oklch(96% .015 var(--azure));
+  --muted: oklch(77% .04 var(--azure));
+  --border: oklch(35% .047 var(--azure));
+  --accent: oklch(82% .11 var(--azure));
+  --radius: 10px;
+  --space: 8px;
+  font: 16px/1.65 system-ui, sans-serif;
+}
+
+body { margin: 0; background: var(--canvas); color: var(--text); }
+.shell { width: min(960px, calc(100% - 4 * var(--space))); margin-inline: auto; }
+.masthead { background: var(--surface); border-bottom: 1px solid var(--border); }
+.masthead .shell { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; padding-block: 12px; }
+time, #status, .note-meta { color: var(--muted); font-size: .875rem; }
+h1 { font-size: clamp(1.6rem,5vw,2.25rem); line-height: 1.24; margin: 0 0 16px; overflow-wrap: anywhere; }
+h2 { font-size: 1.1rem; margin: 0 0 8px; }
+#status:empty { display: none; }
+.note-meta { padding-bottom: 16px; }
+.note-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.shared-actions { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: start; }
+.shared-actions :is(th,td) { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+.shared-actions :is(th,td):first-child { padding-inline-start: 0; width: 56%; }
+.shared-actions th { color: var(--muted); font-size: .8125rem; font-weight: 600; }
+.shared-actions td { font-size: .9375rem; }
+.shared-actions td:first-child { font-weight: 600; white-space: pre-wrap; }
+.shared-actions tr:last-child td { border-bottom: 0; }
+.action-mobile-label { display: none; }
+@media (max-width: 540px) {
+  .shared-actions :is(tbody,tr,td) { display: block; }
+  .shared-actions thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .shared-actions tbody tr { padding-block: 10px; border-bottom: 1px solid var(--border); }
+  .shared-actions tbody tr:last-child { border-bottom: 0; }
+  .shared-actions :is(td,td:first-child) { padding: 2px 0; width: auto; border: 0; }
+  .shared-actions td.action-field-empty { display: none; }
+  .action-mobile-label { display: inline-block; margin-inline-end: 8px; color: var(--muted); font-size: .8125rem; }
+}
+
+[hidden] { display: none !important; }
+.masthead strong { display: inline-flex; align-items: center; gap: var(--space); font-size: 1rem; }
+.masthead img { border-radius: 7px; }
+main { padding-block: clamp(20px,4vw,36px); }
+.title-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: 12px; }
+.title-row h1 { margin: 0 0 8px; }
+.viewer-context { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+.viewer-context time { margin-inline-start: auto; }
+.viewer-context .note-meta { white-space: pre-line; padding: 0; overflow-wrap: anywhere; }
+.copy-notes {
+  display: grid; place-items: center; width: 42px; height: 42px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-radius: var(--radius); cursor: pointer;
+}
+.copy-notes:hover { background: var(--surface-raised); }
+.copy-notes:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.copy-notes span { position: relative; width: 20px; height: 20px; }
+.copy-notes span::before, .copy-notes span::after {
+  content: ""; position: absolute; width: 11px; height: 13px; border: 1.5px solid currentColor; border-radius: 3px;
+}
+.copy-notes span::before { inset: 0 0 auto auto; }
+.copy-notes span::after { inset: auto auto 0 0; background: var(--surface); }
+#copy-status { margin: 8px 0 0; font-size: .875rem; color: var(--accent); }
+#copy-status:empty { display: none; }
+#notes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 18px; }
+.note-section {
+  min-width: 0; padding: clamp(12px,2vw,18px);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.note-section ul { padding-inline-start: 22px; margin: 0; overflow-wrap: anywhere; }
+.note-section li + li { margin-top: 4px; }
+.note-section li::marker { color: var(--accent); }
+.shared-actions thead { background: var(--surface-raised); }
+.shared-actions th:first-child { padding-inline-start: 8px; }
+@media (max-width: 640px) {
+  .viewer-context time { margin-inline-start: 0; }
+}
+
+#viewer-loading {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  min-block-size: min(48vh, 360px); color: var(--muted);
+  animation: reveal-loading 0s 160ms both;
+}
+.viewer-spinner {
+  flex: none; width: 20px; height: 20px; box-sizing: border-box;
+  border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%;
+  animation: spin-loading 800ms linear infinite;
+}
+@keyframes reveal-loading { from { visibility: hidden; } to { visibility: visible; } }
+@keyframes spin-loading { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  .viewer-spinner { animation: none; }
+}
+
+.follow-up-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-block: 8px 4px; }
+.follow-up-kind {
+  flex-basis: 100%; color: var(--muted); font-size: .8125rem; font-weight: 400;
+}
+.follow-up-controls :is(button,a) {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 2px 4px;
+  border: 0; background: transparent; color: var(--accent); font: inherit;
+  font-size: .875rem; text-decoration: none; cursor: pointer;
+}
+.follow-up-controls :is(button,a):hover { text-decoration: underline; }
+.follow-up-controls button:disabled { opacity: .65; cursor: wait; }
+.follow-up-controls :is(button,a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.follow-up-controls small { width: 100%; color: var(--muted); }
+@media (max-width: 540px) {
+  .follow-up-controls { column-gap: 12px; row-gap: 0; }
+  .follow-up-controls :is(button,a) { box-sizing: border-box; min-height: 44px; }
+}
