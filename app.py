@@ -150,6 +150,17 @@ def cover(title, date, style="azure"):
     return output.getvalue()
 
 
+def google_tasks_config():
+    value = os.environ.get("GOOGLE_TASKS_CLIENT_ID", "").strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+        value = value[1:-1].strip()
+    if not value:
+        return "", "missing"
+    if not re.fullmatch(r"[\w-]+\.apps\.googleusercontent\.com", value, flags=re.ASCII):
+        return "", "invalid"
+    return value, "configured"
+
+
 def page(share, canonical):
     title = html.escape(share["title"], quote=True)
     image = canonical + "/cover.png"
@@ -169,8 +180,8 @@ def page(share, canonical):
         f'<meta property="{name}" content="{html.escape(value, quote=True)}">'
         for name, value in tags.items()
     ) + '\n<meta name="twitter:card" content="summary_large_image">'
-    client_id = os.environ.get("GOOGLE_TASKS_CLIENT_ID", "")
-    if re.fullmatch(r"[\w-]+\.apps\.googleusercontent\.com", client_id, flags=re.ASCII):
+    client_id, _ = google_tasks_config()
+    if client_id:
         metadata += f'\n<meta name="google-tasks-client-id" content="{client_id}">'
     snapshot = html.escape(json.dumps(share, ensure_ascii=False), quote=False)
     return (VIEWER.replace('href="logo.png"', 'href="/logo.png"')
@@ -204,6 +215,10 @@ def application(environ, start_response):
 
     if method not in ("GET", "HEAD"):
         return respond("405 Method Not Allowed", b"Method unavailable.")
+    if path == "/healthz":
+        _, config = google_tasks_config()
+        status = {"service": "meetingbrief-share-preview", "google_tasks_oauth": config}
+        return respond("200 OK", json.dumps(status).encode(), "application/json")
     if path in ASSETS:
         mime, content = ASSETS[path]
         return respond("200 OK", content, mime)
