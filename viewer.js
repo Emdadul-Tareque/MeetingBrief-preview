@@ -1,3 +1,4 @@
+import { classifyFollowUp, followUpControls } from "./follow-ups.js";
 const title = document.getElementById("title");
 const notes = document.getElementById("notes");
 const status = document.getElementById("status");
@@ -43,6 +44,14 @@ function actionDetails(text) {
   return [fields.join(" | "), owner, deadline];
 }
 
+const bnFollowUp = {
+  "Task": "করণীয়", "Calendar event": "ক্যালেন্ডার ইভেন্ট", "Add to Google Calendar": "Google Calendar-এ যোগ করুন",
+  "Join meeting": "মিটিংয়ে যোগ দিন", "Copy for Google Tasks": "Google Tasks-এর জন্য কপি করুন", "Open Google Tasks": "Google Tasks খুলুন",
+  "Deadline": "সময়সীমা", "Task copied. Paste it in Google Tasks.": "করণীয় কপি হয়েছে। Google Tasks-এ পেস্ট করুন।",
+  "Clipboard unavailable. Select and copy the task text.": "ক্লিপবোর্ড পাওয়া যায়নি। করণীয়টি সিলেক্ট করে কপি করুন।",
+};
+const followUpLabels = (bangla) => (text) => bangla ? bnFollowUp[text] ?? text : text;
+
 function renderActions(entries, heading, labels) {
   const table = document.createElement("table");
   table.className = "shared-actions";
@@ -69,6 +78,7 @@ function renderActions(entries, heading, labels) {
         cell.append(label);
       }
       cell.append(value);
+      if (index === 0) cell.append(followUpControls(classifyFollowUp(value, entry[2]), followUpLabels(heading === "করণীয়")));
     }
   }
   return table;
@@ -121,6 +131,8 @@ function renderNotes(content, meetingTitle) {
       for (const item of text.slice(2).split("\n• ")) {
         const line = document.createElement("li");
         line.textContent = item;
+        const event = classifyFollowUp(item, "", true);
+        if (event) line.append(followUpControls(event, followUpLabels(/[\u0980-\u09ff]/u.test(heading))));
         list.append(line);
       }
       block.append(list);

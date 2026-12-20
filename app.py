@@ -23,6 +23,7 @@ LATIN = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
 VIEWER = (HERE / "share-viewer.html").read_text(encoding="utf-8")
 ASSETS = {
     "/viewer.css": ("text/css; charset=utf-8", (HERE / "viewer.css").read_bytes()),
+    "/follow-ups.js": ("application/javascript", (HERE / "follow-ups.js").read_bytes()),
     "/viewer.js": ("application/javascript", (HERE / "viewer.js").read_bytes()),
     "/logo.png": ("image/png", (HERE / "logo.png").read_bytes()),
 }
