@@ -50,6 +50,30 @@ export function calendarDraft(item) {
   return "https://calendar.google.com/calendar/render?" + options;
 }
 
+function actionIcon(kind) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "16");
+  svg.setAttribute("height", "16");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  const paths = kind === "tasks"
+    ? [["M20 11.8a8 8 0 1 1-5-7.4", "#4285f4", 3], ["m8.7 11.5 3.1 3.1 8-9", "#8ab4f8", 3]]
+    : [["M8 6V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h2m3-9h11a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z", "currentColor", 1.6]];
+  for (const [d, color, width] of paths) {
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", d);
+    path.setAttribute("stroke", color);
+    path.setAttribute("stroke-width", String(width));
+    svg.append(path);
+  }
+  return svg;
+}
+
 export function followUpControls(item, translate = (text) => text, addTask) {
   const box = document.createElement("div");
   box.className = "follow-up-controls";
@@ -74,8 +98,8 @@ export function followUpControls(item, translate = (text) => text, addTask) {
   }
   const copy = document.createElement("button");
   copy.type = "button";
-  copy.className = "button ghost small follow-up-link";
-  copy.textContent = translate("Copy task");
+  copy.className = "button ghost small follow-up-link follow-up-copy";
+  copy.append(actionIcon("copy"), translate("Copy task"));
   const feedback = document.createElement("small");
   feedback.setAttribute("role", "status");
   copy.addEventListener("click", async () => {
@@ -89,8 +113,8 @@ export function followUpControls(item, translate = (text) => text, addTask) {
   if (addTask) {
     const add = document.createElement("button");
     add.type = "button";
-    add.className = "follow-up-link";
-    add.textContent = translate("Add to Google Tasks");
+    add.className = "follow-up-link follow-up-google-tasks";
+    add.append(actionIcon("tasks"), translate("Add to Google Tasks"));
     add.addEventListener("click", async () => {
       add.disabled = true;
       feedback.textContent = translate("Adding to Google Tasks…");

@@ -114,3 +114,24 @@ main { padding-block: clamp(20px,4vw,36px); }
   .follow-up-controls { column-gap: 12px; row-gap: 0; }
   .follow-up-controls :is(button,a) { box-sizing: border-box; min-height: 44px; }
 }
+
+.follow-up-controls .follow-up-google-tasks {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  gap: 8px;
+  padding-inline: 10px;
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  text-align: start;
+  font-weight: 600;
+}
+.follow-up-controls .follow-up-copy {
+  gap: 7px;
+  color: var(--muted);
+}
+.follow-up-controls svg { flex: none; }
+.follow-up-controls .follow-up-google-tasks:hover { background: var(--surface-raised); text-decoration: none; }
+@media (max-width: 540px) {
+  .follow-up-controls .follow-up-google-tasks { flex-basis: 100%; }
+}
