@@ -146,3 +146,15 @@ main { padding-block: clamp(20px,4vw,36px); }
 .disconnect-tasks:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .viewer-continue { display: block; width: fit-content; margin-inline: auto; color: var(--accent); }
+
+.task-bridge { max-width: 42rem; }
+.task-bridge #task-title { font-weight: 600; overflow-wrap: anywhere; }
+.task-bridge #task-deadline, .task-bridge #task-status { color: var(--muted); }
+.task-bridge :is(#task-deadline,#task-status):empty { display: none; }
+.task-bridge .bridge-save {
+  min-height: 44px; padding: 8px 12px; border: 1px solid var(--accent);
+  border-radius: 7px; background: var(--surface); color: var(--accent); font: inherit; cursor: pointer;
+}
+.task-bridge .bridge-save:disabled { opacity: .65; cursor: wait; }
+.task-bridge a { display: block; width: fit-content; margin-block-start: 12px; color: var(--accent); }
+.task-bridge :is(button,a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

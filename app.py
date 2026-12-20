@@ -24,6 +24,7 @@ BENGALI = HERE / "NotoSerifBengali-Bold.ttf"
 LATIN = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
 VIEWER = (HERE / "share-viewer.html").read_text(encoding="utf-8")
 ASSETS = {
+    "/tasks-bridge.js": ("application/javascript", (HERE / "tasks-bridge.js").read_bytes()),
     "/open-viewer.js": ("application/javascript", b'const link = document.getElementById("open-viewer"); if (link) location.replace(link.href);'),
     "/viewer.css": ("text/css; charset=utf-8", (HERE / "viewer.css").read_bytes()),
     "/google-tasks.js": ("application/javascript", (HERE / "google-tasks.js").read_bytes()),
@@ -238,6 +239,21 @@ def error_page(message):
 <p role="status">{html.escape(message)}</p></main>""".encode()
 
 
+def tasks_bridge_page(destination):
+    back = html.escape(destination, quote=True)
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Add to Google Tasks · MeetingBrief</title>
+<link rel="stylesheet" href="/viewer.css"><link rel="icon" href="/logo.png">
+<script src="/tasks-bridge.js" defer></script></head>
+<body><main class="shell task-bridge"><h1>Add to Google Tasks</h1>
+<p id="task-title" dir="auto"></p><p id="task-deadline"></p>
+<p id="task-status" role="status"></p>
+<button class="bridge-save" id="task-confirm" type="button" hidden>Save to Google Tasks</button>
+<button class="disconnect-tasks" id="task-disconnect" type="button" hidden>Disconnect Google Tasks</button>
+<a href="{back}">Back to meeting notes</a></main></body></html>""".encode()
+
+
 def application(environ, start_response):
     path = environ.get("PATH_INFO", "")
     method = environ.get("REQUEST_METHOD", "GET")
@@ -253,6 +269,16 @@ def application(environ, start_response):
         try:
             project, key, origin = read_config()
             config = tasks_oauth.settings(google_tasks_config()[0], project, origin)
+            if config and path == "/google-tasks/bridge" and method in ("GET", "HEAD"):
+                query = parse_qs(environ.get("QUERY_STRING", ""), max_num_fields=20)
+                target = query.get("return", [""])[0]
+                if not tasks_oauth.SHARE.fullmatch(target):
+                    return respond("404 Not Found", error_page("Share link unavailable."), "text/html; charset=utf-8")
+                code = target.removeprefix("/s/")
+                destination = redirect_viewer_url(code, origin)
+                if not destination or not lookup(project, key, code, metadata_only=True):
+                    return respond("404 Not Found", error_page("The share link or GitHub viewer is unavailable."), "text/html; charset=utf-8")
+                return respond("200 OK", tasks_bridge_page(destination), "text/html; charset=utf-8")
             if config:
                 return tasks_oauth.handle(environ, respond, config,
                     lambda target: bool(lookup(project, key, target.removeprefix("/s/"), metadata_only=True)))

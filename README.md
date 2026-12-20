@@ -38,3 +38,20 @@ If VIEWER_URL is omitted, the Render reader opens directly. Append ?view=render
 to an Editorial link to use the Render reader and its saved Google Tasks
 connection. Google Tasks connections are scoped to their original host.
 A sleeping Render instance must still respond before the handoff can start.
+
+## Google Tasks from GitHub Pages
+
+With persistent Google Tasks already configured on Render, deploy the updated
+share-preview files. Keep Render's VIEWER_URL set to the full GitHub Pages
+share-viewer.html address. Deploy the updated viewer/ files to GitHub Pages and
+add the following field to its existing viewer-config.json:
+
+```json
+"googleTasksBridgeOrigin": "https://meetingbrief-preview.onrender.com"
+```
+
+Keep the other settings and use your own Render origin if different. A recipient
+clicks Add to Google Tasks on GitHub Pages, confirms the task on Render and
+returns to the notes after the save. The first confirmation opens Google consent
+if needed; later saves reuse the existing first-party Render session. No new SQL
+or OAuth settings are needed if the 2.10.23 Render connection is already working.

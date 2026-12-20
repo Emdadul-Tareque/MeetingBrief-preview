@@ -108,7 +108,8 @@ def handle(env, respond, cfg, share_exists):
             return send_json(respond, "404 Not Found", {"error": "Share link unavailable."})
         state, verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(48)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
-        pending = cipher.encrypt(json.dumps([state, verifier, target]).encode()).decode()
+        bridge = params.get("bridge") == ["1"]
+        pending = cipher.encrypt(json.dumps([state, verifier, target, bridge]).encode()).decode()
         google = "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({
             "client_id": client_id, "redirect_uri": origin + CALLBACK, "response_type": "code",
             "scope": SCOPE, "access_type": "offline", "prompt": "consent select_account", "state": state,
@@ -119,18 +120,23 @@ def handle(env, respond, cfg, share_exists):
     if path == CALLBACK and method == "GET":
         clear_state = cookie(STATE, "", 0)
         try:
-            state, verifier, target = json.loads(cipher.decrypt(values.get(STATE, "").encode(), ttl=600))
+            state, verifier, target, *options = json.loads(cipher.decrypt(values.get(STATE, "").encode(), ttl=600))
             if not SHARE.fullmatch(target) or not secrets.compare_digest(params.get("state", [""])[0], state):
                 raise ValueError("State mismatch")
         except (InvalidToken, ValueError, TypeError):
             return send_json(respond, "400 Bad Request", {"error": "Google sign-in expired. Reopen the shared link."}, [clear_state])
+        def outcome(result):
+            if options and options[0] is True:
+                return "/google-tasks/bridge?" + urlencode({"return": target, "google-tasks": result})
+            return target + "?google-tasks=" + result
+
         if not params.get("code"):
-            return redirect(respond, target + "?google-tasks=cancelled", [clear_state])
+            return redirect(respond, outcome("cancelled"), [clear_state])
         try:
             tokens = google_token(cfg, {"code": params["code"][0], "code_verifier": verifier,
                 "grant_type": "authorization_code", "redirect_uri": origin + CALLBACK})
             if SCOPE not in tokens.get("scope", "").split() or not tokens.get("refresh_token"):
-                return redirect(respond, target + "?google-tasks=denied", [clear_state])
+                return redirect(respond, outcome("denied"), [clear_state])
             new_id = secrets.token_urlsafe(32)
             session_db(cfg, new_id, "POST", {
                 "refresh_token": cipher.encrypt(tokens["refresh_token"].encode()).decode(),
@@ -139,8 +145,8 @@ def handle(env, respond, cfg, share_exists):
             if ID.fullmatch(session_id):
                 session_db(cfg, session_id, "DELETE")
         except (OSError, ValueError):
-            return redirect(respond, target + "?google-tasks=unavailable", [clear_state])
-        return redirect(respond, target + "?google-tasks=connected", [clear_state, cookie(SESSION, new_id, MAX_AGE)])
+            return redirect(respond, outcome("unavailable"), [clear_state])
+        return redirect(respond, outcome("connected"), [clear_state, cookie(SESSION, new_id, MAX_AGE)])
 
     if path == "/google-tasks/session" and method == "GET":
         return send_json(respond, "200 OK", {"connected": bool(read_session(cfg, session_id))})
