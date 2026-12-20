@@ -25,3 +25,16 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 ```
 
 A recipient clicks Add to Google Tasks to connect, then clicks it again after returning to save the first task. Following tasks and other Render share links reuse the same browser connection. Disconnect removes the stored connection and clears the browser cookie. Testing-mode refresh tokens generally expire after 7 days. No OAuth values should be committed to GitHub.
+
+## Open Editorial links in GitHub Pages
+
+Set Render's VIEWER_URL to the full GitHub Pages viewer address, for example
+https://emdadul-tareque.github.io/MeetingBrief-viewer/share-viewer.html.
+Keep viewer-config.json alongside that page. Deploy the updated share-preview
+files. Existing Editorial URLs keep their WhatsApp covers and open the GitHub
+viewer, which fetches the notes using the share code in the fragment.
+
+If VIEWER_URL is omitted, the Render reader opens directly. Append ?view=render
+to an Editorial link to use the Render reader and its saved Google Tasks
+connection. Google Tasks connections are scoped to their original host.
+A sleeping Render instance must still respond before the handoff can start.

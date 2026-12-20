@@ -8,7 +8,7 @@ import re
 import logging
 from functools import lru_cache
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from uuid import UUID
 
@@ -24,6 +24,7 @@ BENGALI = HERE / "NotoSerifBengali-Bold.ttf"
 LATIN = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
 VIEWER = (HERE / "share-viewer.html").read_text(encoding="utf-8")
 ASSETS = {
+    "/open-viewer.js": ("application/javascript", b'const link = document.getElementById("open-viewer"); if (link) location.replace(link.href);'),
     "/viewer.css": ("text/css; charset=utf-8", (HERE / "viewer.css").read_bytes()),
     "/google-tasks.js": ("application/javascript", (HERE / "google-tasks.js").read_bytes()),
     "/follow-ups.js": ("application/javascript", (HERE / "follow-ups.js").read_bytes()),
@@ -163,8 +164,7 @@ def google_tasks_config():
     return value, "configured"
 
 
-def page(share, canonical, persistent_tasks=False):
-    title = html.escape(share["title"], quote=True)
+def preview_metadata(share, canonical):
     image = canonical + "/cover.png"
     tags = {
         "og:type": "website",
@@ -178,10 +178,42 @@ def page(share, canonical, persistent_tasks=False):
         "og:image:height": str(HEIGHT),
         "og:image:alt": share["title"] + " · MeetingBrief",
     }
-    metadata = "\n".join(
+    return "\n".join(
         f'<meta property="{name}" content="{html.escape(value, quote=True)}">'
         for name, value in tags.items()
     ) + '\n<meta name="twitter:card" content="summary_large_image">'
+
+
+def redirect_viewer_url(code, origin):
+    if not os.environ.get("VIEWER_URL", "").strip():
+        return ""
+    viewer = address("VIEWER_URL")
+    parsed = urlsplit(viewer)
+    if not parsed.hostname.endswith(".github.io") or not parsed.path.endswith("/share-viewer.html"):
+        raise ValueError("VIEWER_URL must be the GitHub Pages share-viewer.html address.")
+    if f"{parsed.scheme}://{parsed.netloc}" == origin:
+        raise ValueError("VIEWER_URL must use a different origin.")
+    return viewer + "#" + code
+
+
+def opening_page(share, canonical, destination):
+    title = html.escape(share["title"], quote=True)
+    link = html.escape(destination, quote=True)
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title} · MeetingBrief</title>
+<link rel="icon" href="/logo.png"><link rel="stylesheet" href="/viewer.css">
+{preview_metadata(share, canonical)}
+<script src="/open-viewer.js" defer></script></head>
+<body><main class="shell"><div id="viewer-loading" role="status">
+<span class="viewer-spinner" aria-hidden="true"></span><span>Opening meeting notes…</span></div>
+<a id="open-viewer" class="viewer-continue" href="{link}">Open meeting notes</a>
+</main></body></html>""".encode()
+
+
+def page(share, canonical, persistent_tasks=False):
+    title = html.escape(share["title"], quote=True)
+    metadata = preview_metadata(share, canonical)
     client_id, _ = google_tasks_config()
     if persistent_tasks:
         metadata += '\n<meta name="google-tasks-session" content="enabled">'
@@ -247,7 +279,10 @@ def application(environ, start_response):
     mime = "text/html; charset=utf-8"
     try:
         project, key, origin = read_config()
-        info = lookup(project, key, code, metadata_only=bool(image))
+        query = parse_qs(environ.get("QUERY_STRING", ""), max_num_fields=20)
+        render_here = query.get("view") == ["render"] or "google-tasks" in query
+        destination = "" if image or render_here else redirect_viewer_url(code, origin)
+        info = lookup(project, key, code, metadata_only=bool(image or destination))
         if not info:
             return respond("404 Not Found", error_page("This share link has expired or has been revoked."), mime)
         if image:
@@ -256,7 +291,11 @@ def application(environ, start_response):
                 ("Access-Control-Expose-Headers", "X-MeetingBrief-Cover-Style"),
                 ("X-MeetingBrief-Cover-Style", style),
             ))
-        return respond("200 OK", page(info, origin + "/s/" + code, bool(tasks_oauth.settings(google_tasks_config()[0], project, origin))), mime)
+        canonical = origin + "/s/" + code
+        if destination:
+            return respond("200 OK", opening_page(info, canonical, destination), mime)
+        persistent = bool(tasks_oauth.settings(google_tasks_config()[0], project, origin))
+        return respond("200 OK", page(info, canonical, persistent), mime)
     except (ValueError, KeyError, OSError) as error:
         logging.warning("Share request failed: %s (status %s)", type(error).__name__, getattr(error, "code", None))
         return respond("503 Service Unavailable", error_page("Share preview is temporarily unavailable. Please try again shortly."), mime)
