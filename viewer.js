@@ -58,6 +58,43 @@ const bnFollowUp = {
   "Deadline": "সময়সীমা", "Task copied. Paste it in Google Tasks.": "করণীয় কপি হয়েছে। Google Tasks-এ পেস্ট করুন।",
   "Clipboard unavailable. Select and copy the task text.": "ক্লিপবোর্ড পাওয়া যায়নি। করণীয়টি সিলেক্ট করে কপি করুন।",
 };
+const persistentTasks = Boolean(document.querySelector('meta[name="google-tasks-session"]'));
+const taskEndpoint = (action) => "/google-tasks/" + action + "?return=" + encodeURIComponent(location.pathname);
+
+async function persistentTask(item) {
+  const response = await fetch(taskEndpoint("add"), {
+    method: "POST", credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title: item.text.trim().slice(0, 1024), day: item.day }),
+  });
+  if (response.status === 401) {
+    location.assign(taskEndpoint("connect"));
+    throw new Error("Opening Google Tasks connection…");
+  }
+  if (!response.ok || !(await response.json()).saved) throw new Error("Google Tasks could not confirm the save.");
+}
+
+async function renderTasksConnection() {
+  const feedback = document.getElementById("tasks-connection-status");
+  const result = new URLSearchParams(location.search).get("google-tasks");
+  const messages = {
+    connected: "Google Tasks connected. Choose Add to Google Tasks to save an action.",
+    cancelled: "Google Tasks connection was cancelled.",
+    denied: "Google Tasks permission was not granted.",
+    unavailable: "Google Tasks could not connect. Try again.",
+  };
+  if (Object.hasOwn(messages, result)) {
+    feedback.textContent = followUpLabels(document.documentElement.lang === "bn")(messages[result]);
+    history.replaceState(null, "", location.pathname);
+  }
+  try {
+    const response = await fetch(taskEndpoint("session"), { credentials: "same-origin" });
+    if (response.ok && (await response.json()).connected) {
+      document.getElementById("disconnect-tasks").hidden = false;
+    }
+  } catch { /* Saving a task can retry the connection. */ }
+}
+
 const followUpLabels = (bangla) => (text) => bangla ? bnFollowUp[text] ?? text : text;
 
 function renderActions(entries, heading, labels) {
@@ -86,7 +123,7 @@ function renderActions(entries, heading, labels) {
         cell.append(label);
       }
       cell.append(value);
-      if (index === 0) cell.append(followUpControls(classifyFollowUp(value, entry[2]), followUpLabels(heading === "করণীয়"), googleTasksEnabled() ? addSharedGoogleTask : undefined));
+      if (index === 0) cell.append(followUpControls(classifyFollowUp(value, entry[2]), followUpLabels(heading === "করণীয়"), persistentTasks ? persistentTask : googleTasksEnabled() ? addSharedGoogleTask : undefined));
     }
   }
   return table;
@@ -200,6 +237,7 @@ try {
     status.textContent = "This link is unavailable. It may have expired or been revoked.";
   } else {
     showShare(share);
+    if (persistentTasks) void renderTasksConnection();
   }
 } catch {
   status.textContent = "Could not load the shared notes. Check the link or refresh to try again.";
@@ -232,3 +270,20 @@ function showShare(share) {
     });
   }
 }
+
+
+document.getElementById("disconnect-tasks").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  const status = document.getElementById("tasks-connection-status");
+  button.disabled = true;
+  try {
+    const response = await fetch(taskEndpoint("disconnect"), { method: "POST", credentials: "same-origin" });
+    if (!response.ok) throw new Error();
+    button.hidden = true;
+    status.textContent = "Google Tasks disconnected.";
+  } catch {
+    status.textContent = "Could not disconnect Google Tasks. Try again.";
+  } finally {
+    button.disabled = false;
+  }
+});

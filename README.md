@@ -7,3 +7,21 @@ Keep your existing SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, and PUBLIC_ORIGIN set
 After the deploy becomes Live, open /healthz on the Render service. The google_tasks_oauth field reports configured, missing, or invalid without displaying the client ID. Configured verifies the format and presence of the setting. Open an active share link and click Add to Google Tasks to verify Google sign-in and permission.
 
 There are no new Supabase migrations for this package.
+
+## Reuse the recipient's Google Tasks connection
+
+1. Run the ZIP's google-tasks-sessions.sql in the same Supabase project.
+2. In your existing Web OAuth client add this Authorized redirect URI, replacing the hostname with your Render service:
+   https://meetingbrief-preview.onrender.com/google-tasks/callback
+3. Keep GOOGLE_TASKS_CLIENT_ID and add three private Render environment variables:
+   - GOOGLE_TASKS_CLIENT_SECRET: the Web OAuth client's secret.
+   - TASKS_SUPABASE_SERVICE_ROLE_KEY: your Supabase project's legacy service_role key. It is server-only.
+   - TASKS_SESSION_ENCRYPTION_KEY: generate a Fernet key locally with the commands below.
+4. Deploy the updated share-preview directory. Open /healthz and check that google_tasks_session is configured. This checks config presence and key format; verify an actual grant with a test user.
+
+```sh
+python -m pip install cryptography
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+A recipient clicks Add to Google Tasks to connect, then clicks it again after returning to save the first task. Following tasks and other Render share links reuse the same browser connection. Disconnect removes the stored connection and clears the browser cookie. Testing-mode refresh tokens generally expire after 7 days. No OAuth values should be committed to GitHub.

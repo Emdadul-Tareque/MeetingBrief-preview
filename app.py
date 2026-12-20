@@ -12,6 +12,8 @@ from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from uuid import UUID
 
+import tasks_oauth
+
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
@@ -161,7 +163,7 @@ def google_tasks_config():
     return value, "configured"
 
 
-def page(share, canonical):
+def page(share, canonical, persistent_tasks=False):
     title = html.escape(share["title"], quote=True)
     image = canonical + "/cover.png"
     tags = {
@@ -181,7 +183,9 @@ def page(share, canonical):
         for name, value in tags.items()
     ) + '\n<meta name="twitter:card" content="summary_large_image">'
     client_id, _ = google_tasks_config()
-    if client_id:
+    if persistent_tasks:
+        metadata += '\n<meta name="google-tasks-session" content="enabled">'
+    elif client_id:
         metadata += f'\n<meta name="google-tasks-client-id" content="{client_id}">'
     snapshot = html.escape(json.dumps(share, ensure_ascii=False), quote=False)
     return (VIEWER.replace('href="logo.png"', 'href="/logo.png"')
@@ -213,11 +217,25 @@ def application(environ, start_response):
         start_response(status, headers + [("Access-Control-Allow-Origin", "*")] + [("Content-Type", mime), ("Content-Length", str(len(content)))] + list(extra_headers))
         return [b"" if method == "HEAD" else content]
 
+    if path.startswith("/google-tasks/"):
+        try:
+            project, key, origin = read_config()
+            config = tasks_oauth.settings(google_tasks_config()[0], project, origin)
+            if config:
+                return tasks_oauth.handle(environ, respond, config,
+                    lambda target: bool(lookup(project, key, target.removeprefix("/s/"), metadata_only=True)))
+        except (ValueError, KeyError, OSError) as error:
+            logging.warning("Google Tasks request failed: %s (status %s)", type(error).__name__, getattr(error, "code", None))
+        return tasks_oauth.send_json(respond, "503 Service Unavailable", {"error": "Google Tasks is temporarily unavailable."})
+
     if method not in ("GET", "HEAD"):
         return respond("405 Method Not Allowed", b"Method unavailable.")
     if path == "/healthz":
         _, config = google_tasks_config()
-        status = {"service": "meetingbrief-share-preview", "google_tasks_oauth": config}
+        persistent = tasks_oauth.settings(google_tasks_config()[0], os.environ.get("SUPABASE_URL"),
+                                          os.environ.get("PUBLIC_ORIGIN"))
+        status = {"service": "meetingbrief-share-preview", "google_tasks_oauth": config,
+                  "google_tasks_session": "configured" if persistent else "not-configured"}
         return respond("200 OK", json.dumps(status).encode(), "application/json")
     if path in ASSETS:
         mime, content = ASSETS[path]
@@ -238,7 +256,7 @@ def application(environ, start_response):
                 ("Access-Control-Expose-Headers", "X-MeetingBrief-Cover-Style"),
                 ("X-MeetingBrief-Cover-Style", style),
             ))
-        return respond("200 OK", page(info, origin + "/s/" + code), mime)
+        return respond("200 OK", page(info, origin + "/s/" + code, bool(tasks_oauth.settings(google_tasks_config()[0], project, origin))), mime)
     except (ValueError, KeyError, OSError) as error:
         logging.warning("Share request failed: %s (status %s)", type(error).__name__, getattr(error, "code", None))
         return respond("503 Service Unavailable", error_page("Share preview is temporarily unavailable. Please try again shortly."), mime)

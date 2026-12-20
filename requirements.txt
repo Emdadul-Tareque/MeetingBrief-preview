@@ -1,2 +1,4 @@
 gunicorn==23.0.0
 Pillow==12.2.0
+
+cryptography>=45,<51
